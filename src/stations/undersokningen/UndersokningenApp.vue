@@ -268,6 +268,7 @@ function onContextMenu(e: Event): void {
 onMounted(() => {
   store.init()
   entre.attachTransport(store.transport())
+  rotation.attachTransport(store.transport()) // operatörspanelens "börja om" når stationens andra skärm
   window.addEventListener('contextmenu', onContextMenu)
   for (const ev of ACTIVITY) window.addEventListener(ev, onActivity, { passive: true })
 })
