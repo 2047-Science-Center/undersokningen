@@ -127,7 +127,7 @@ export const MISSIONS: Record<RoleId, Mission> = {
   },
   labb: {
     short: 'Sortera hårproven — vilka är människohår?',
-    full: 'Ett av hårproverna är brottslingens. Sortera proven: människohår, djurhår eller fiber. Fältets misstänkta dyker upp hos er — jämför era människohår med dem och markera det hår som matchar. Bara ett hår matchar en person.',
+    full: 'Ett av hårproverna är brottslingens. Sortera proven: människohår, djurhår eller fiber. Fältets misstänkta dyker upp hos er — jämför era människohår med var och en och tryck MATCHAR eller MATCHAR INTE. Bara ett hår matchar en person.',
   },
 }
 
@@ -168,7 +168,7 @@ export const LABB_TUT = {
   sort: 'Frys bilden, välj vilket prov det är och dra det till rätt burk. Gör så med alla sex.',
   ljusbord: 'Ljusbordet: människohåren hamnar här. Sätt en färgetikett på varje hår.',
   misstankta: 'Rörposten: när fältet hittar en misstänkt kommer den hit med rörposten.',
-  matcha: 'Lägg det hår som matchar på polaroiden. Bara ett hår matchar en person.',
+  matcha: 'Jämför håret med varje misstänkt: tryck MATCHAR eller MATCHAR INTE. Bara ett hår matchar en person.',
   slut: 'Sist möts ni vid tavlan. Båda sidor sätter sin nål — på samma person.',
 }
 

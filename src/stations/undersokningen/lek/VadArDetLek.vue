@@ -5,6 +5,9 @@
  *   FÄLT (lag2): instruktion "alla till mikroskopet" + den frysta bilden stort.
  * Delad vy (pilot): båda sida vid sida. Synk: station-kit/lek (ledaren = lag1/delad).
  * Avmontering (ny grupp/byte) stänger kameran och släpper bilden (bara RAM).
+ * NÄSTA ▸ (Josef 2026-11-30, väntläget fastnade): mikroskopets egen knapp heter NÄSTA ▸ när bilden är fryst
+ * och tar leken till nästa person — förut släppte den bara bilden och leken stod kvar i "gissa", så nästa
+ * FRYS ignorerades. Sidopanelen har samma NÄSTA ▸ som huvudknapp; VISA SVARET är valfritt.
  */
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import LekPanel from '@/station-kit/lek/LekPanel.vue'
@@ -44,6 +47,11 @@ onUnmounted(() => {
   sync.dispose()
 })
 
+/** Nästa person (från mikroskopets NÄSTA-knapp eller sidopanelen). Utan rätt/fel = räknas inte. */
+function nasta(): void {
+  if (s.phase !== 'skanna') sync.act({ type: 'nasta' })
+}
+
 async function onCapture(data: string): Promise<void> {
   if (s.phase !== 'skanna') return
   sync.act({ type: 'frys', image: await shrinkImage(data) })
@@ -79,7 +87,7 @@ const score = computed(() => (s.rundor ? `${s.ratt} av ${s.rundor} rätt gissade
     <LekPanel v-if="showLabb" title="VAD ÄR DET?" :hint="labbHint">
       <div class="vad__labb">
         <div class="vad__scope">
-          <Microscope ref="scope" @capture="onCapture" />
+          <Microscope ref="scope" tillbaka-text="NÄSTA ▸" @capture="onCapture" @release="nasta" />
         </div>
         <aside class="vad__side">
           <p class="vad__turn">Person {{ s.turn }}</p>
@@ -90,7 +98,8 @@ const score = computed(() => (s.rundor ? `${s.ratt} av ${s.rundor} rätt gissade
           </template>
           <template v-else-if="s.phase === 'gissa'">
             <p class="vad__clock">{{ leftSec }} s</p>
-            <button class="lek-btn lek-btn--big" @click="sync.act({ type: 'facit' })">Visa svaret ▸</button>
+            <button class="lek-btn lek-btn--big" @click="nasta">Nästa ▸</button>
+            <button class="lek-btn" @click="sync.act({ type: 'facit' })">Visa svaret först</button>
           </template>
           <template v-else>
             <p class="vad__txt">Lyft fram saken och visa! Gissade någon rätt?</p>
@@ -98,6 +107,7 @@ const score = computed(() => (s.rundor ? `${s.ratt} av ${s.rundor} rätt gissade
               <button class="lek-btn" @click="sync.act({ type: 'nasta', ratt: true })">Ja ✓</button>
               <button class="lek-btn" @click="sync.act({ type: 'nasta', ratt: false })">Nej ✗</button>
             </div>
+            <p class="vad__txt vad__txt--dim">Ja eller Nej tar er till nästa person.</p>
           </template>
         </aside>
       </div>

@@ -22,6 +22,7 @@ export const FALT_TEXT = {
     vantar: 'Labbet väntar på en misstänkt',
     jamfor: 'Labbet jämför håret…',
     matchar: (namn: string) => `Labbet: håret matchar ${namn.toUpperCase()}`,
+    ingenMatch: 'Labbet: inget hår matchar',
   },
   klarStampel: {
     brottsplats: '✓ BROTTSPLATSEN KLAR',
@@ -88,6 +89,8 @@ export const FALT_TEXT = {
     vantarText: 'Prata med labbet om vilka som syns i loggen.',
     matchar: (namn: string) => `LABBET: HÅRET MATCHAR ${namn.toUpperCase()}`,
     matcharText: 'Tavlan öppnas strax.',
+    ingenMatch: 'LABBET: INGET HÅR MATCHAR',
+    ingenMatchText: 'Ingen av era misstänkta matchar håret. Tavlan öppnas strax.',
     ingen: 'Inga personer att granska.',
   },
 }

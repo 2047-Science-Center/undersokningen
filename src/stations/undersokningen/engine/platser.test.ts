@@ -104,3 +104,65 @@ describe('tavlan: båda nålar, måste enas', () => {
     expect(reduce(s, { type: 'pickThief', vault: 'lag1', personId: 'ravi', at: 1 })).toBe(s)
   })
 })
+
+describe('hårmatchning: MATCHAR / MATCHAR INTE (Josef 2026-11-30)', () => {
+  const misstankta = (): GameState =>
+    run([
+      ...NIO,
+      { type: 'markSuspect', personId: 'ravi', suspect: true },
+      { type: 'markSuspect', personId: 'maj', suspect: true },
+      { type: 'markSuspect', personId: 'tomas', suspect: false },
+      { type: 'markSuspect', personId: 'iris', suspect: false },
+      { type: 'gaVidare', plats: 'mikroskop' },
+      { type: 'gaVidare', plats: 'ljusbord' },
+    ], started())
+
+  it('labbet är klart när alla misstänkta är MATCHAR INTE (ingen matchning)', () => {
+    let s = run([{ type: 'hairNej', personId: 'maj', nej: true }], misstankta())
+    expect(labbPlats(s, 6)).toBe('rorpost')
+    expect(tavlanRedo(s, 9)).toBe(false)
+    s = run([{ type: 'hairNej', personId: 'ravi', nej: true }], s)
+    expect(s.hairMatch).toBeNull()
+    expect(labbPlats(s, 6)).toBe('klar')
+    expect(tavlanRedo(s, 9)).toBe(true)
+  })
+  it('en ny misstänkt efter att alla avskrivits → labbet jämför igen', () => {
+    const s = run([
+      { type: 'hairNej', personId: 'ravi', nej: true },
+      { type: 'hairNej', personId: 'maj', nej: true },
+    ], misstankta())
+    expect(labbPlats(s, 6)).toBe('klar')
+    const fler = { ...s, suspectIds: [...s.suspectIds, 'iris'] }
+    expect(labbPlats(fler, 6)).toBe('rorpost')
+  })
+  it('MATCHAR INTE på den matchade släpper matchningen; MATCHAR tar bort MATCHAR INTE', () => {
+    let s = run([{ type: 'matchHair', personId: 'ravi' }], misstankta())
+    expect(labbPlats(s, 6)).toBe('klar')
+    s = run([{ type: 'hairNej', personId: 'ravi', nej: true }], s)
+    expect(s.hairMatch).toBeNull()
+    expect(s.hairNej).toEqual(['ravi'])
+    expect(labbPlats(s, 6)).toBe('rorpost')
+    s = run([{ type: 'matchHair', personId: 'ravi' }], s)
+    expect(s.hairMatch).toBe('ravi')
+    expect(s.hairNej).toEqual([])
+  })
+  it('ångra MATCHAR INTE (nej: false); samma val två gånger ändrar inget', () => {
+    let s = run([{ type: 'hairNej', personId: 'maj', nej: true }], misstankta())
+    expect(reduce(s, { type: 'hairNej', personId: 'maj', nej: true })).toBe(s)
+    s = run([{ type: 'hairNej', personId: 'maj', nej: false }], s)
+    expect(s.hairNej).toEqual([])
+  })
+  it('nollställs vid ny runda och gäller bara under utredning/verdikt', () => {
+    const s = run([{ type: 'hairNej', personId: 'maj', nej: true }], misstankta())
+    expect(run([{ type: 'start', thiefId: 'ravi', at: 2000 }], s).hairNej).toEqual([])
+    const intro = initialState()
+    expect(reduce(intro, { type: 'hairNej', personId: 'maj', nej: true })).toBe(intro)
+  })
+  it('gammalt tillstånd utan hairNej (äldre snapshot) fungerar', () => {
+    const s = run([{ type: 'hairNej', personId: 'ravi', nej: true }], misstankta())
+    const gammal = { ...s } as GameState
+    delete gammal.hairNej
+    expect(labbPlats(gammal, 6)).toBe('rorpost')
+    expect(reduce(gammal, { type: 'hairNej', personId: 'maj', nej: true }).hairNej).toEqual(['maj'])
+  })
+})

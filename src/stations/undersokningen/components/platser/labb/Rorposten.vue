@@ -3,9 +3,11 @@
  * LABBETS PLATS 3 · RÖRPOSTEN (docs/STEGFLODE-FORSLAG.md §3.3 + §5, stillbild 7-haret-matchar.jpg).
  * Rörpostens utkast (mässingsrör + korg) i HÖGERKANTEN — fältet sitter till höger. I korgen ligger fältets
  * misstänkta som polaroider (store.suspects). Tryck en polaroid → den läggs stort på bordet bredvid de
- * etiketterade människohåren: "Vilket hår matchar <namn>?" → tryck ett hår → håret läggs på polaroiden →
- * stämpeln HÅRET MATCHAR (`stamp`) → store.matchHair(id) → kapseln skickas tillbaka TILL FÄLTET ▸ (`confirm`).
- * Matchningen kan ändras (annat hår / annan polaroid) eller tas bort (matchHair(null)).
+ * etiketterade människohåren: "Matchar något av era hår <namn>?" → två tydliga val (Josef 2026-11-30):
+ *   ✓ MATCHAR      → (valt hår läggs på polaroiden) stämpeln HÅRET MATCHAR → store.matchHair(id) → kapseln TILL FÄLTET ▸
+ *   ✗ MATCHAR INTE → stämpeln MATCHAR INTE → store.hairNej(id) → nästa obedömda polaroid läggs fram.
+ * Labbet är klart när ett hår matchar, eller när alla misstänkta är MATCHAR INTE (engine/platser labbHarKlart).
+ * Valet kan ändras genom att trycka på det andra valet. Ett tryck på ett hårkort väljer bara vilket hår som läggs på.
  * labbPlats === 'klar' → samma bord men tydligt "✓ Skickat till fältet".
  */
 import { ref, computed, onBeforeUnmount } from 'vue'
@@ -23,15 +25,20 @@ const bord = useLabbBord()
 const klar = computed(() => store.labbPlats === 'klar')
 const harSorterade = computed(() => [...manniskohar.value].sort((a, b) => a.q.localeCompare(b.q)))
 
-/** Polaroiden på bordet: den man tryckt på, annars den matchade, annars den enda som kommit. */
+/** Bedömd = labbet har svarat MATCHAR eller MATCHAR INTE om personen. */
+const bedomd = (id: string) => store.hairMatch === id || store.hairNejIds.includes(id)
+/** Polaroiden på bordet: den man tryckt på, annars första obedömda, annars den matchade, annars den enda. */
 const valdId = computed<string | null>(() => {
   const ids = store.suspects.map((p) => p.id)
   if (bord.vald && ids.includes(bord.vald)) return bord.vald
+  const obedomd = ids.find((id) => !bedomd(id))
+  if (obedomd) return obedomd
   if (store.hairMatch && ids.includes(store.hairMatch)) return store.hairMatch
   return ids.length === 1 ? ids[0] : null
 })
 const vald = computed(() => store.suspects.find((p) => p.id === valdId.value) ?? null)
 const valdMatchad = computed(() => !!vald.value && store.hairMatch === vald.value.id)
+const valdNej = computed(() => !!vald.value && store.hairNejIds.includes(vald.value.id))
 const matchadBild = computed(() => bord.bilder.find((b) => b.id === bord.matchBild) ?? null)
 const fornamn = (namn: string) => namn.split(' ')[0]
 
@@ -57,13 +64,14 @@ function valjPolaroid(id: string): void {
   audio.play('blip')
   store.notifyActivity()
 }
+/** Ett hårkort: välj vilket hår som läggs på polaroiden (avgör inget själv). */
 function tryckHar(id: string): void {
-  const p = vald.value
-  if (!p) return
+  if (!vald.value) return
   bord.matchBild = id
-  stampNyckel.value++
-  audio.play('stamp')
-  store.matchHair(p.id)
+  audio.play('blip')
+  store.notifyActivity()
+}
+function skickaTillFaltet(): void {
   senare(() => {
     audio.play('confirm')
     useLjus().gest('kvitto', [LABB], { tyst: true })
@@ -71,10 +79,31 @@ function tryckHar(id: string): void {
   }, 650)
   senare(() => (skickar.value = false), 2300)
 }
-function taBortMatchning(): void {
-  store.matchHair(null)
-  bord.matchBild = null
-  audio.play('nobuy')
+/** ✓ MATCHAR */
+function svaraJa(): void {
+  const p = vald.value
+  if (!p || valdMatchad.value) return
+  // Inget hår valt och bara ett människohår → det är det som matchar.
+  if (!bord.matchBild && manniskohar.value.length === 1) bord.matchBild = manniskohar.value[0].id
+  bord.vald = p.id
+  stampNyckel.value++
+  audio.play('stamp')
+  store.matchHair(p.id)
+  skickaTillFaltet()
+}
+/** ✗ MATCHAR INTE → nästa obedömda polaroid, eller (alla avskrivna) kapseln till fältet. */
+function svaraNej(): void {
+  const p = vald.value
+  if (!p || valdNej.value) return
+  bord.vald = p.id
+  stampNyckel.value++
+  audio.play('stamp')
+  store.hairNej(p.id)
+  senare(() => {
+    const nasta = store.suspects.find((x) => !bedomd(x.id))
+    if (nasta && bord.vald === p.id) bord.vald = nasta.id
+    else if (!nasta && !store.hairMatch) skickaTillFaltet()
+  }, 1100)
 }
 onBeforeUnmount(() => timers.forEach(clearTimeout))
 </script>
@@ -92,7 +121,7 @@ onBeforeUnmount(() => timers.forEach(clearTimeout))
         <section class="rp__har">
           <button
             v-for="h in harSorterade" :key="h.id" type="button" class="rp__kort"
-            :class="{ 'rp__kort--mal': !!vald, 'rp__kort--match': valdMatchad && bord.matchBild === h.id }"
+            :class="{ 'rp__kort--mal': !!vald, 'rp__kort--match': !!vald && !valdNej && bord.matchBild === h.id }"
             :disabled="!vald" @click="tryckHar(h.id)"
           >
             <img :src="h.src" alt="" draggable="false" />
@@ -121,12 +150,25 @@ onBeforeUnmount(() => timers.forEach(clearTimeout))
                   v-if="valdMatchad" :key="'s' + stampNyckel"
                   class="pl-stamp pl-stamp--or rp__stamp" :class="{ 'pl-stamp--in': stampNyckel > 0 }"
                 >{{ T.rorpost.stampel }}</span>
+                <span
+                  v-if="valdNej" :key="'n' + stampNyckel"
+                  class="pl-stamp rp__stamp rp__stamp--nej" :class="{ 'pl-stamp--in': stampNyckel > 0 }"
+                >{{ T.rorpost.stampelNej }}</span>
               </figure>
             </div>
             <p v-if="loggRad" class="rp__logg">{{ loggRad }}</p>
-            <p class="rp__fraga">{{ valdMatchad ? T.rorpost.matchar(fornamn(vald.name)) : T.rorpost.fraga(fornamn(vald.name)) }}</p>
-            <p class="rp__hjalp">{{ valdMatchad ? T.rorpost.andra : T.rorpost.tryckHar }}</p>
-            <button v-if="valdMatchad" type="button" class="rp__tabort" @click="taBortMatchning">{{ T.rorpost.taBort }}</button>
+            <p class="rp__fraga">
+              {{ valdMatchad ? T.rorpost.matchar(fornamn(vald.name)) : valdNej ? T.rorpost.matcharInte(fornamn(vald.name)) : T.rorpost.fraga(fornamn(vald.name)) }}
+            </p>
+            <p class="rp__hjalp">{{ valdMatchad || valdNej ? T.rorpost.andra : T.rorpost.jamfor }}</p>
+            <div class="rp__val">
+              <button type="button" class="rp__valknapp rp__valknapp--ja" :class="{ 'rp__valknapp--on': valdMatchad }" @click="svaraJa">
+                {{ T.rorpost.ja }}
+              </button>
+              <button type="button" class="rp__valknapp rp__valknapp--nej" :class="{ 'rp__valknapp--on': valdNej }" @click="svaraNej">
+                {{ T.rorpost.nej }}
+              </button>
+            </div>
           </template>
           <template v-else-if="store.suspects.length">
             <p class="rp__fraga">{{ T.rorpost.valj }}</p>
@@ -149,7 +191,7 @@ onBeforeUnmount(() => timers.forEach(clearTimeout))
               @click="valjPolaroid(p.id)"
             >
               <img :src="asset(p.image)" :alt="p.name" />
-              <span class="pl-pol__cap">{{ fornamn(p.name) }}<template v-if="store.hairMatch === p.id"> ✓</template></span>
+              <span class="pl-pol__cap">{{ fornamn(p.name) }}<template v-if="store.hairMatch === p.id"> ✓</template><template v-else-if="store.hairNejIds.includes(p.id)"> ✗</template></span>
             </button>
           </div>
         </aside>
@@ -214,10 +256,19 @@ onBeforeUnmount(() => timers.forEach(clearTimeout))
 .rp__hjalp { margin: 0; font-family: var(--font-mono); font-size: clamp(0.85rem, 1.8cqi, 1.2rem); color: var(--color-ink-muted); max-width: 36ch; }
 .rp__pil { font-family: var(--font-retro); font-size: 2rem; color: var(--color-primary); letter-spacing: 0.2em; animation: rp-pil 1.2s ease-in-out infinite; }
 @keyframes rp-pil { 50% { transform: translateX(10px); opacity: 0.6; } }
-.rp__tabort {
-  margin-top: 0.3rem; font-family: var(--font-mono); font-size: clamp(0.85rem, 1.6cqi, 1.05rem); color: var(--color-danger);
-  background: transparent; border: 2px solid var(--color-danger); border-radius: 8px; padding: 0.35em 0.9em; cursor: pointer;
+.rp__stamp--nej { left: 6%; }
+/* De två valen (Josef 2026-11-30): MATCHAR / MATCHAR INTE */
+.rp__val { display: flex; gap: clamp(0.6rem, 2cqi, 1.4rem); margin-top: 0.4rem; }
+.rp__valknapp {
+  min-width: 11em; padding: 0.55em 1.1em; border-radius: 12px; cursor: pointer; background: rgba(5, 16, 11, 0.85);
+  font-family: var(--font-retro); font-size: clamp(1.2rem, 3cqi, 2.1rem); letter-spacing: 0.04em; border: 4px solid;
+  transition: transform 0.12s, background 0.15s, color 0.15s;
 }
+.rp__valknapp:active { transform: scale(0.96); }
+.rp__valknapp--ja { color: var(--color-primary); border-color: var(--color-primary); }
+.rp__valknapp--nej { color: #ff6b5e; border-color: #d0241b; }
+.rp__valknapp--ja.rp__valknapp--on { background: var(--color-primary); color: #05100b; box-shadow: var(--glow-strong); }
+.rp__valknapp--nej.rp__valknapp--on { background: #d0241b; color: #fff; box-shadow: 0 0 18px rgba(208, 36, 27, 0.6); }
 .rp__klar {
   position: absolute; top: 0; left: 50%; translate: -50% 0; z-index: 6; white-space: nowrap;
   padding: 0.3em 1em; border-radius: 10px; border: 3px solid var(--color-primary); background: rgba(5, 16, 11, 0.9);

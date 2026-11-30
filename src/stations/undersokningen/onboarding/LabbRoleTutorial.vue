@@ -4,7 +4,8 @@
  * ritade i liten skala och animerade med CSS, med exemplet Dana (misstänkt) ur REF_CASE:
  *   1 · MIKROSKOPBORDET  prov (Q1 lyser) → fokus (tummen på reglaget) → sortera (FRYS, Q1, dra till MÄNNISKA)
  *   2 · LJUSBORDET       ljusbord (färgetiketten fäster på håret)
- *   3 · RÖRPOSTEN        misstankta (kapseln dunsar in, Danas polaroid) → matcha (håret på polaroiden → HÅRET MATCHAR)
+ *   3 · RÖRPOSTEN        misstankta (kapseln dunsar in, Danas polaroid) → matcha (Nils: MATCHAR INTE → Dana: håret på
+ *                        polaroiden + MATCHAR → HÅRET MATCHAR; Josef 2026-11-30: två tydliga val per misstänkt)
  *   ★ TAVLAN             slut (båda nålarna på Dana → UTPEKAD)
  * Klickas igenom med NÄSTA/TILLBAKA (+ hörngesten). Texterna under bilden = config.LABB_TUT.
  * Föremålen återanvänder platser.css (pl-bord, pl-pol, pl-stamp, pl-raknare).
@@ -60,6 +61,8 @@ const plats = computed(() => PLATS_FOR[scene.value])
 const T = LABB_TEXT
 const dana = REF_CASE.dana
 const danaF = dana.name.split(' ')[0]
+const nils = REF_CASE.nils
+const nilsF = nils.name.split(' ')[0]
 const HAR = REF_CASE.hairImage
 const Q = PROV_IDS[0] ?? 'Q1'
 /** Etiketten för exempelhåret = Danas hårfärg (blont), så bild, etikett och polaroid hänger ihop. */
@@ -78,7 +81,7 @@ const uppdrag = computed(() => {
     case 'misstankta':
       return T.rorpost.vantar
     case 'matcha':
-      return T.rorpost.fraga(danaF)
+      return T.rorpost.fraga(visaNils.value ? nilsF : danaF)
     default:
       return 'Sätt er nål på den ni tror är tjuven.'
   }
@@ -98,8 +101,9 @@ const SCHEMA: Record<SceneId, { tider: number[]; loop?: number }> = {
   ljusbord: { tider: [700, 1500], loop: 5500 },
   // 1 kapseln öppnas, polaroiden fälls ut
   misstankta: { tider: [1000], loop: 6500 },
-  // 1 fingret på håret · 2 håret flyger · 3 på polaroiden + HÅRET MATCHAR
-  matcha: { tider: [500, 1000, 2200], loop: 7000 },
+  // 0 Nils, fingret på MATCHAR INTE · 1 MATCHAR INTE (stämpel) · 2 Dana, fingret på håret · 3 håret flyger ·
+  // 4 håret på polaroiden, fingret på MATCHAR · 5 MATCHAR + HÅRET MATCHAR
+  matcha: { tider: [900, 2600, 3200, 4000, 4800], loop: 8500 },
   // 1 labbets nål · 2 fältets nål · 3 ÖVERENS + UTPEKAD
   slut: { tider: [600, 1300, 2000], loop: 7000 },
 }
@@ -160,8 +164,11 @@ const etikettFast = computed(() => (scene.value === 'ljusbord' && fas.value >= 2
 
 /* Rörposten */
 const kapselOppen = computed(() => scene.value === 'misstankta' && fas.value >= 1)
-const flygerMatch = computed(() => scene.value === 'matcha' && fas.value === 2)
-const matchad = computed(() => scene.value === 'matcha' && fas.value >= 3)
+const visaNils = computed(() => scene.value === 'matcha' && fas.value < 2)
+const nejTryckt = computed(() => visaNils.value && fas.value >= 1)
+const flygerMatch = computed(() => scene.value === 'matcha' && fas.value === 3)
+const harLagd = computed(() => scene.value === 'matcha' && fas.value >= 4)
+const matchad = computed(() => scene.value === 'matcha' && fas.value >= 5)
 
 /* Tavlan: labbets nål först (det är labbets genomgång), sedan fältets. */
 const nalA = computed(() => fas.value >= 1)
@@ -308,22 +315,37 @@ useHoppa(() => next()) // hörngesten (kioskSkip): nästa steg i genomgången
 
             <!-- Etiketterade hår (från ljusbordet) -->
             <section class="rp__har">
-              <div class="harkort harkort--liten" :class="{ 'harkort--vald': scene === 'matcha' && fas >= 1 && fas < 3 }">
+              <div class="harkort harkort--liten" :class="{ 'harkort--vald': scene === 'matcha' && fas >= 2 && fas < 4 }">
                 <span class="harkort__q">{{ Q }}</span>
                 <Placeholder class="harkort__bild" :path="HAR" :label="REF_CASE.hairLabel" data-fl="fran" />
                 <span class="etikett etikett--fast"><i :style="{ background: farg.prick }" />{{ farg.label }}</span>
-                <span v-if="scene === 'matcha' && fas === 0" class="rt-tap" aria-hidden="true" />
+                <span v-if="scene === 'matcha' && fas === 2" class="rt-tap" aria-hidden="true" />
               </div>
             </section>
 
             <!-- Polaroiden på bordet (matcha) -->
             <section class="rp__bord">
-              <div v-if="scene === 'matcha'" class="pl-pol rp__pol" data-fl="till">
-                <Placeholder :path="dana.image" :label="dana.name" />
-                <span class="pl-pol__cap">{{ dana.name.toUpperCase() }}</span>
-                <span v-if="matchad" class="rp__lagd"><Placeholder :path="HAR" label="" /></span>
-                <span v-if="matchad" class="pl-stamp pl-stamp--or pl-stamp--in rp__stamp">{{ T.rorpost.stampel }}</span>
-              </div>
+              <template v-if="scene === 'matcha'">
+                <div v-if="visaNils" key="nils" class="pl-pol rp__pol">
+                  <Placeholder :path="nils.image" :label="nils.name" />
+                  <span class="pl-pol__cap">{{ nils.name.toUpperCase() }}</span>
+                  <span v-if="nejTryckt" class="pl-stamp pl-stamp--in rp__stamp">{{ T.rorpost.stampelNej }}</span>
+                </div>
+                <div v-else key="dana" class="pl-pol rp__pol" data-fl="till">
+                  <Placeholder :path="dana.image" :label="dana.name" />
+                  <span class="pl-pol__cap">{{ dana.name.toUpperCase() }}</span>
+                  <span v-if="harLagd" class="rp__lagd"><Placeholder :path="HAR" label="" /></span>
+                  <span v-if="matchad" class="pl-stamp pl-stamp--or pl-stamp--in rp__stamp">{{ T.rorpost.stampel }}</span>
+                </div>
+                <div class="rp__val" aria-hidden="true">
+                  <span class="rp__valknapp rp__valknapp--ja" :class="{ 'rp__valknapp--on': matchad }">
+                    {{ T.rorpost.ja }}<span v-if="fas === 4" class="rt-tap" />
+                  </span>
+                  <span class="rp__valknapp rp__valknapp--nej" :class="{ 'rp__valknapp--on': nejTryckt }">
+                    {{ T.rorpost.nej }}<span v-if="fas === 0" class="rt-tap" />
+                  </span>
+                </div>
+              </template>
 
             </section>
 
@@ -595,8 +617,18 @@ useHoppa(() => next()) // hörngesten (kioskSkip): nästa steg i genomgången
   background-size: 22px 22px;
 }
 .harkort--liten { width: min(100%, 16rem, 52cqh); }
-.rp__bord { min-height: 0; height: 100%; display: flex; align-items: center; justify-content: center; }
-.rp__pol { width: min(100%, 64cqh); rotate: -2deg; }
+.rp__bord { min-height: 0; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.8rem; }
+.rp__pol { width: min(100%, 52cqh); rotate: -2deg; }
+/* De två valen (som i spelets rörpost): MATCHAR / MATCHAR INTE */
+.rp__val { display: flex; gap: 0.8rem; }
+.rp__valknapp {
+  position: relative; padding: 0.4em 0.9em; border-radius: 10px; border: 3px solid; background: rgba(5, 16, 11, 0.85);
+  font-family: var(--font-retro); font-size: clamp(0.9rem, 2.4cqi, 1.5rem); transition: background 0.15s, color 0.15s;
+}
+.rp__valknapp--ja { color: var(--color-primary); border-color: var(--color-primary); }
+.rp__valknapp--nej { color: #ff6b5e; border-color: #d0241b; }
+.rp__valknapp--ja.rp__valknapp--on { background: var(--color-primary); color: #05100b; }
+.rp__valknapp--nej.rp__valknapp--on { background: #d0241b; color: #fff; }
 .rp__lagd { position: absolute; right: -6%; bottom: 18%; width: 34%; border: 3px solid #1d1d1d; rotate: 8deg; box-shadow: 0 6px 12px rgba(0, 0, 0, 0.5); animation: burk-in 260ms ease-out both; }
 .rp__stamp { left: 6%; top: 28%; font-size: clamp(1rem, 3.2cqi, 2rem); }
 

@@ -32,6 +32,7 @@ export function initialState(members: Record<ValvId, Person[]> = emptyMembers())
     suspectIds: [],
     links: {},
     hairMatch: null,
+    hairNej: [],
     activeSpotId: null,
     verdictPick: null,
     judged: {},
@@ -58,6 +59,8 @@ export type Action =
   | { type: 'markSuspect'; personId: string; suspect: boolean }
   | { type: 'linkLog'; personId: string; entries: number[] }
   | { type: 'matchHair'; personId: string | null }
+  /** LABB: håret matchar INTE den misstänkta (nej = true), eller ångra det (nej = false). */
+  | { type: 'hairNej'; personId: string; nej: boolean }
   | { type: 'closePopup' }
   | { type: 'openVerdict' }
   | { type: 'closeVerdict' }
@@ -96,6 +99,7 @@ export function reduce(state: GameState, action: Action): GameState {
       next.suspectIds = []
       next.links = {}
       next.hairMatch = null
+      next.hairNej = []
       next.activeSpotId = null
       next.verdictPick = null
       next.judged = {}
@@ -182,9 +186,26 @@ export function reduce(state: GameState, action: Action): GameState {
     case 'matchHair': {
       // Under utredningen och i verdiktet (labbet får ändra sig medan fältet väljer). En enda matchning.
       if (state.phase !== 'investigate' && state.phase !== 'verdict') return state
-      if ((state.hairMatch ?? null) === action.personId) return state
+      const nejLista = state.hairNej ?? []
+      const varNej = !!action.personId && nejLista.includes(action.personId)
+      if ((state.hairMatch ?? null) === action.personId && !varNej) return state
       const next = clone(state)
       next.hairMatch = action.personId
+      // Matchar → personen är inte längre "matchar inte".
+      next.hairNej = nejLista.filter((id) => id !== action.personId)
+      next.version += 1
+      return next
+    }
+
+    case 'hairNej': {
+      if (state.phase !== 'investigate' && state.phase !== 'verdict') return state
+      const nejLista = state.hairNej ?? []
+      const har = nejLista.includes(action.personId)
+      if (har === action.nej && !(action.nej && state.hairMatch === action.personId)) return state
+      const next = clone(state)
+      next.hairNej = action.nej ? [...nejLista.filter((id) => id !== action.personId), action.personId] : nejLista.filter((id) => id !== action.personId)
+      // Matchar inte → om det var den matchade släpps matchningen.
+      if (action.nej && next.hairMatch === action.personId) next.hairMatch = null
       next.version += 1
       return next
     }

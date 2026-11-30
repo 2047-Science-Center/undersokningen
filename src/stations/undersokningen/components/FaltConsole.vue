@@ -119,6 +119,8 @@ const platser = [
 ]
 const aktiv = computed(() => (visad.value === 'klar' ? 'tavlan' : visad.value))
 const matchPerson = computed(() => (store.hairMatch ? (personById(store.hairMatch) ?? null) : null))
+/** Labbet har sagt MATCHAR INTE om alla misstänkta (ingen matchning). */
+const ingenMatch = computed(() => !matchPerson.value && store.labbPlats === 'klar')
 /** Labbet just nu (rad ovanför remsan). */
 const annan = computed(() => {
   const l = store.state.labb ?? { prov: [], manniska: 0, etiketter: 0 }
@@ -130,7 +132,7 @@ const annan = computed(() => {
     case 'rorpost':
       return store.suspects.length ? L.jamfor : L.vantar
     default:
-      return matchPerson.value ? L.matchar(fornamn(matchPerson.value.name)) : ''
+      return matchPerson.value ? L.matchar(fornamn(matchPerson.value.name)) : ingenMatch.value ? L.ingenMatch : ''
   }
 })
 
@@ -171,10 +173,14 @@ const granskade = computed(() =>
               <p v-if="!granskade.length" class="klar__ingen">{{ K.ingen }}</p>
             </div>
 
-            <div class="klar__kort" :class="{ 'klar__kort--match': !!matchPerson }">
+            <div class="klar__kort" :class="{ 'klar__kort--match': !!matchPerson || ingenMatch }">
               <template v-if="matchPerson">
                 <p class="klar__stor">{{ K.matchar(matchPerson.name) }}</p>
                 <p class="klar__liten">{{ K.matcharText }}</p>
+              </template>
+              <template v-else-if="ingenMatch">
+                <p class="klar__stor">{{ K.ingenMatch }}</p>
+                <p class="klar__liten">{{ K.ingenMatchText }}</p>
               </template>
               <template v-else>
                 <p class="klar__stor klar__stor--vantar">{{ K.vantarTitel }}</p>

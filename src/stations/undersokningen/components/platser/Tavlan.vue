@@ -111,7 +111,7 @@ watch(lage, (l, fore) => {
           <span v-if="picks.lag2 === p.id" class="tv__nal tv__nal--b" title="Fältets nål" />
         </span>
         <span class="tv__notis mono">
-          <template v-if="store.hairMatch === p.id"><b>✓ håret matchar</b> · </template>{{ tiderFor(store.linksFor(p.id)) ?? '' }}
+          <template v-if="store.hairMatch === p.id"><b>✓ håret matchar</b> · </template><template v-else-if="store.hairNejIds.includes(p.id)">✗ håret matchar inte · </template>{{ tiderFor(store.linksFor(p.id)) ?? '' }}
         </span>
         <span v-if="store.overensOm === p.id" class="pl-stamp pl-stamp--or pl-stamp--in tv__utpekad">UTPEKAD</span>
       </button>

@@ -42,6 +42,8 @@ export interface GameState {
   /** LABB: vilken misstänkt deras människohår matchar (en enda matchning), eller null. Synkas så att
    *  fältet ser den. Bilderna själva stannar i labb-fönstret. */
   hairMatch: string | null
+  /** LABB: misstänkta vars hår labbet jämfört och sagt MATCHAR INTE om (Josef 2026-11-30). Saknas = []. */
+  hairNej?: string[]
   /** Personer FÄLT markerat som misstänkta (topppanelen), i markeringsordning. */
   suspectIds: string[]
   /** Spot vars popup visas just nu (person ELLER smudge), eller null. */

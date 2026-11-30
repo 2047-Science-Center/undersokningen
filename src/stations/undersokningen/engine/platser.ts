@@ -4,7 +4,7 @@
  *
  *   FÄLT: brottsplats (9 avtryck) → utredning (en person i taget: ringa in + stämpla) → klar (väntar vid tavlan)
  *   LABB: mikroskop (Q1–Q6 i burkar) → ljusbord (färg på människohåren) → rorpost (matcha mot misstänkt) → klar
- *   Tavlan (verdict) öppnas när fältet är klart OCH labbet matchat, eller när 1:30 återstår (storen).
+ *   Tavlan (verdict) öppnas när fältet är klart OCH labbet jämfört klart (matchat eller alla MATCHAR INTE), eller när 1:30 återstår (storen).
  */
 import type { GameState } from './types'
 
@@ -38,13 +38,21 @@ export function labbPlats(s: GameState, provTotalt: number): LabbPlats {
   void provTotalt
   if (!s.vidare?.mikroskop) return 'mikroskop'
   if (l.etiketter < l.manniska && !s.vidare?.ljusbord) return 'ljusbord'
-  if (!s.hairMatch) return 'rorpost'
+  if (!labbHarKlart(s)) return 'rorpost'
   return 'klar'
+}
+
+/** Labbet har jämfört klart: ett hår MATCHAR någon misstänkt, eller alla misstänkta är MATCHAR INTE
+ *  (Josef 2026-11-30: labbet måste kunna säga att inget matchar). */
+export function labbHarKlart(s: GameState): boolean {
+  if (s.hairMatch) return true
+  const nej = s.hairNej ?? []
+  return s.suspectIds.length > 0 && s.suspectIds.every((id) => nej.includes(id))
 }
 
 /** Båda sidor klara → tavlan kan öppnas (storens ledare gör det, en gång). */
 export function tavlanRedo(s: GameState, avtryckTotalt: number): boolean {
-  return faltPlats(s, avtryckTotalt) === 'klar' && !!s.hairMatch
+  return faltPlats(s, avtryckTotalt) === 'klar' && labbHarKlart(s)
 }
 
 /** Nålarna överens → personen, annars null. */

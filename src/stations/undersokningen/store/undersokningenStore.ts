@@ -264,6 +264,12 @@ export const useUndersokningenStore = defineStore('undersokningen', () => {
     notifyActivity()
   }
   const hairMatch = computed(() => state.value.hairMatch ?? null)
+  /** LABB: håret matchar INTE den misstänkta (nej = false ångrar). */
+  function hairNej(personId: string, nej = true): void {
+    dispatch({ type: 'hairNej', personId, nej })
+    notifyActivity()
+  }
+  const hairNejIds = computed(() => state.value.hairNej ?? [])
   /** Loggraderna FÄLT kopplat till personen, eller null om de inte kopplat än. */
   function linksFor(personId: string): number[] | null {
     return state.value.links?.[personId] ?? null
@@ -534,6 +540,8 @@ export const useUndersokningenStore = defineStore('undersokningen', () => {
     linksFor,
     matchHair,
     hairMatch,
+    hairNej,
+    hairNejIds,
     startLive,
     openVerdict,
     closeVerdict,
