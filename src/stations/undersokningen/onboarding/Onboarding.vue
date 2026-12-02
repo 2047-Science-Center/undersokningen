@@ -22,6 +22,7 @@ import { useHoppa } from '@/station-kit/kiosk/kioskSkip'
 import IntroVo from './introvo/IntroVo.vue'
 import LabbRoleTutorial from './LabbRoleTutorial.vue'
 import FaltRoleTutorial from './FaltRoleTutorial.vue'
+import { useMikroskopLampa } from '../components/mikroskopLampa'
 
 const props = defineProps<{ team: ValvId; shared?: boolean }>()
 /** tutorial = rollgenomgången börjar (efter spellägeskortet + intro-rösten) → appen startar bakgrundsmusiken. */
@@ -37,6 +38,9 @@ const isFalt = computed(() => props.team === 'lag2')
 
 const phase = ref<'kort' | 'intro' | 'role' | 'gate'>('kort')
 watch(phase, (p) => p === 'role' && emit('tutorial'))
+// Mikroskopet tänds efter three.js-filmen (rollgenomgången + väntläget) på labbets skärm, inte först
+// i skarpt läge (Josef 2026-12-01: grupperna fastnade i tutorialen med släckt mikroskop).
+useMikroskopLampa(() => !isFalt.value && (phase.value === 'role' || phase.value === 'gate'))
 const iAmReady = ref(false)
 
 const bothReady = computed(() => store.onbReady[me.value] && (props.shared || store.onbReady[other.value]))
